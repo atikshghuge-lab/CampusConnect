@@ -171,6 +171,15 @@ class ApiWorkflowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         return response.get_json()["id"]
 
+    def test_missing_supabase_registration_setup_has_actionable_error(self):
+        with api_module.app.test_request_context():
+            response, status = api_module.handle_database_error(APIError({
+                "code": "PGRST202",
+                "message": "Could not find the function public.register_for_event(p_event_id, p_user_id) in the schema cache",
+            }))
+        self.assertEqual(status, 503)
+        self.assertIn("001_atomic_event_operations.sql", response.get_json()["error"])
+
     def test_student_registration_and_organizer_management_flow(self):
         students = self.client.get("/api/users?role=student")
         self.assertEqual(students.status_code, 200)

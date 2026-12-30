@@ -38,6 +38,15 @@ def cors_preflight(_path):
 def handle_database_error(error):
     code = getattr(error, "code", None)
     message = getattr(error, "message", "Database request failed")
+    lowered_message = (message or "").lower()
+    if (code == "PGRST202" or "could not find the function public.register_for_event" in lowered_message):
+        return jsonify({
+            "error": "Supabase registration setup is missing. Run Backend/migrations/001_atomic_event_operations.sql in the SQL Editor for the project configured by SUPABASE_URL, then refresh this page."
+        }), 503
+    if (code == "PGRST205" or "could not find the table 'public.registrations'" in lowered_message):
+        return jsonify({
+            "error": "Supabase cannot expose public.registrations. Confirm the table exists, then run Backend/migrations/001_atomic_event_operations.sql in the SQL Editor."
+        }), 503
     if code == "23505":
         return jsonify({"error": "Registration already exists"}), 409
     if code == "P0001":
