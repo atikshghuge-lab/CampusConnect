@@ -74,6 +74,11 @@ def json_object():
     return value if isinstance(value, dict) else None
 
 
+def database_role(role):
+    role = str(role or "").strip().lower()
+    return "attendee" if role == "student" else role
+
+
 @app.get("/")
 def index():
     return jsonify({"service": "Campus Connect API", "status": "ok"})
@@ -87,7 +92,7 @@ def list_users():
     query = client.table("users").select("id, email, role").order("email")
     role = request.args.get("role")
     if role:
-        query = query.eq("role", role)
+        query = query.eq("role", database_role(role))
     return jsonify(query.execute().data)
 
 
@@ -100,8 +105,9 @@ def create_user():
     role = str(payload.get("role", "")).strip().lower()
     if not email or "@" not in email:
         return jsonify({"error": "A valid email is required"}), 400
-    if role not in ("student", "organizer"):
+    if role not in ("student", "attendee", "organizer"):
         return jsonify({"error": "role must be student or organizer"}), 400
+    role = database_role(role)
     client, error = db()
     if error:
         return error
@@ -119,7 +125,8 @@ def list_events():
     client, error = db()
     if error:
         return error
-    query = client.table("events").select("id, organizer_id, title, capacity, status")
+    columns = "id, organizer_id, title, capacity, status, registrations(count)"
+    query = client.table("events").select(columns)
     status = request.args.get("status")
     organizer_id = request.args.get("organizer_id")
     if status:
@@ -129,7 +136,26 @@ def list_events():
         if not organizer_id:
             return jsonify({"error": "organizer_id must be a valid UUID"}), 400
         query = query.eq("organizer_id", organizer_id)
-    return jsonify(query.order("title").execute().data)
+    try:
+        rows = query.order("title").execute().data
+    except APIError as error:
+        # Keep event browsing available if registrations has not yet been exposed
+        # to PostgREST. Counts become available after the migration is applied.
+        if getattr(error, "code", None) not in ("PGRST200", "PGRST205"):
+            raise
+        query = client.table("events").select("id, organizer_id, title, capacity, status")
+        if status:
+            query = query.eq("status", status)
+        if organizer_id:
+            query = query.eq("organizer_id", organizer_id)
+        rows = query.order("title").execute().data
+        return jsonify([{**event, "registration_count": None} for event in rows])
+    events = []
+    for event in rows:
+        count_rows = event.pop("registrations", None)
+        count = count_rows[0].get("count", 0) if count_rows else None
+        events.append({**event, "registration_count": count})
+    return jsonify(events)
 
 
 @app.get("/api/events/<event_id>")

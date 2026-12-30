@@ -19,9 +19,11 @@ class Query:
         self.payload = None
         self.count_exact = False
         self.sort = None
+        self.columns = "*"
 
     def select(self, columns="*", count=None):
         self.count_exact = count == "exact"
+        self.columns = columns
         self.database.last_select = columns
         return self
 
@@ -60,6 +62,12 @@ class Query:
                     key, desc = self.sort
                     matches.sort(key=lambda row: row.get(key) or "", reverse=desc)
                 result = [dict(row) for row in matches]
+                if self.table_name == "events" and "registrations(count)" in self.columns:
+                    for row in result:
+                        row["registrations"] = [{
+                            "count": len([reg for reg in self.database.tables["registrations"]
+                                          if reg["event_id"] == row["id"]]),
+                        }]
                 if self.table_name == "registrations":
                     for row in result:
                         event = next((item for item in self.database.tables["events"] if item["id"] == row["event_id"]), None)
@@ -164,7 +172,10 @@ class ApiWorkflowTests(unittest.TestCase):
         return response.get_json()["id"]
 
     def test_student_registration_and_organizer_management_flow(self):
-        self.assertEqual(self.client.get("/api/users?role=student").status_code, 200)
+        students = self.client.get("/api/users?role=student")
+        self.assertEqual(students.status_code, 200)
+        self.assertEqual(len(students.get_json()), 2)
+        self.assertTrue(all(user["role"] == "attendee" for user in students.get_json()))
         self.assertEqual(self.client.get("/api/events").get_json()[0]["title"], "Campus Workshop")
         self.assertEqual(self.client.get(f"/api/events/{self.event_id}").status_code, 200)
 
@@ -172,6 +183,8 @@ class ApiWorkflowTests(unittest.TestCase):
             "user_id": self.student_id, "event_id": self.event_id,
         })
         self.assertEqual(registered.status_code, 201)
+        refreshed_event = self.client.get("/api/events").get_json()[0]
+        self.assertEqual(refreshed_event["registration_count"], 1)
         self.assertEqual(self.client.get(f"/api/me/registrations?user_id={self.student_id}").status_code, 200)
         self.assertEqual(self.client.get(f"/api/events/{self.event_id}/registrations").get_json()[0]["users"]["email"], "student@campus.edu")
 

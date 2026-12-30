@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from './api.js';
 
-const roleLabel = (role) => role === 'organizer' ? 'Organizer' : 'Student';
+const normalizeRole = (role) => ['student', 'attendee'].includes((role || '').toLowerCase()) ? 'student' : (role || '').toLowerCase();
+const roleLabel = (role) => normalizeRole(role) === 'organizer' ? 'Organizer' : 'Student';
 const dateLabel = (value) => value ? new Date(value).toLocaleDateString() : '—';
 const isRegistrationOpen = (event) => !['closed', 'cancelled', 'canceled', 'archived'].includes((event.status || 'open').toLowerCase());
 
@@ -42,7 +43,7 @@ function App() {
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({ title: '', capacity: '', status: 'open' });
 
-  const activeUsers = useMemo(() => users.filter((user) => user.role?.toLowerCase() === role), [users, role]);
+  const activeUsers = useMemo(() => users.filter((user) => normalizeRole(user.role) === role), [users, role]);
   const activeUser = activeUsers.find((user) => user.id === userId) || null;
   const isOrganizer = role === 'organizer';
 
@@ -53,7 +54,7 @@ function App() {
       setError('');
       const [allUsers, allEvents] = await Promise.all([api.users(), api.events()]);
       setUsers(allUsers || []);
-      const nextActiveUsers = (allUsers || []).filter((user) => user.role?.toLowerCase() === role);
+      const nextActiveUsers = (allUsers || []).filter((user) => normalizeRole(user.role) === role);
       const nextId = nextActiveUsers.some((user) => user.id === userId)
         ? userId : (nextActiveUsers[0]?.id || '');
       if (nextId !== userId) setUserId(nextId);
@@ -61,11 +62,10 @@ function App() {
         ? (allEvents || []).filter((event) => event.organizer_id === nextId)
         : (allEvents || []);
       setEvents(visibleEvents);
-      const countPairs = await Promise.all(visibleEvents.map(async (event) => {
-        const rows = await api.eventRegistrations(event.id);
-        return [event.id, rows.length];
-      }));
-      setCounts(Object.fromEntries(countPairs));
+      setCounts(Object.fromEntries(visibleEvents.map((event) => [
+        event.id,
+        Number.isFinite(Number(event.registration_count)) ? Number(event.registration_count) : 0,
+      ])));
       if (role === 'student' && nextId) setMyRegistrations(await api.myRegistrations(nextId));
       else setMyRegistrations([]);
       if (role === 'organizer' && view === 'participants' && selectedEvent) {
@@ -201,7 +201,7 @@ function App() {
     try {
       const created = await api.createUser(form.email, form.profileRole);
       setUsers((current) => [...current, created]);
-      setRole(created.role);
+      setRole(normalizeRole(created.role));
       setUserId(created.id);
       setModal(null);
       setNotice(`${roleLabel(created.role)} profile created.`);
@@ -344,7 +344,7 @@ function EventTable({ events, counts, onParticipants, onEdit, onDelete, busy }) 
 }
 
 function ParticipantTable({ participants }) {
-  return <div className="table-wrap"><table><thead><tr><th>Student</th><th>Role</th><th>Registered</th></tr></thead><tbody>{participants.map((item) => <tr key={item.id}><td><div className="student-cell"><span className="avatar">{(item.users?.email || '?').slice(0, 1).toUpperCase()}</span><strong>{item.users?.email || 'Unknown user'}</strong></div></td><td className="muted">{item.users?.role || '—'}</td><td className="mono">{dateLabel(item.created_at)}</td></tr>)}</tbody></table></div>;
+  return <div className="table-wrap"><table><thead><tr><th>Student</th><th>Role</th><th>Registered</th></tr></thead><tbody>{participants.map((item) => <tr key={item.id}><td><div className="student-cell"><span className="avatar">{(item.users?.email || '?').slice(0, 1).toUpperCase()}</span><strong>{item.users?.email || 'Unknown user'}</strong></div></td><td className="muted">{item.users?.role ? roleLabel(item.users.role) : '—'}</td><td className="mono">{dateLabel(item.created_at)}</td></tr>)}</tbody></table></div>;
 }
 
 function Empty({ title, detail, action, onAction }) {
