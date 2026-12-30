@@ -123,3 +123,10 @@ revoke all on function public.delete_event_with_registrations(uuid) from public;
 grant execute on function public.register_for_event(uuid, uuid) to anon, authenticated;
 grant execute on function public.update_event_details(uuid, text, integer, text) to anon, authenticated;
 grant execute on function public.delete_event_with_registrations(uuid) to anon, authenticated;
+
+-- The UI reads registration rows for counts and attendee details and deletes
+-- the selected user's row when they deregister. No-login access is intentional.
+grant select, delete on table public.registrations to anon, authenticated;
+
+-- Make the newly granted table visible to PostgREST without waiting for a restart.
+notify pgrst, 'reload schema';

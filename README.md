@@ -57,7 +57,7 @@ The root `render.yaml` defines the Flask API and React static site. Connect this
 
 ## Deploy the frontend to Vercel
 
-Import this repository in Vercel and set the project root directory to `frontend`. The project uses `npm install`, `npm run build`, and `dist`; `frontend/vercel.json` includes these settings and an SPA rewrite to `index.html`. Add `VITE_API_URL=https://<your-render-api>.onrender.com` for Production, Preview, and Development as needed. The production frontend rejects non-HTTPS API URLs. API requests use the Flask routes documented above, send JSON for writes, and accept JSON responses.
+Import this repository in Vercel and set the project root directory to `frontend`. The project uses `npm ci`, `npm run build`, and `dist`; `frontend/vercel.json` includes these settings and an SPA rewrite to `index.html`. Add `VITE_API_URL=https://<your-render-api>.onrender.com` for Production, Preview, and Development as needed. The production frontend rejects non-HTTPS API URLs. API requests use the Flask routes documented above, send JSON for writes, and accept JSON responses.
 
 Before using registration, capacity edits, or event deletion, run `Backend/migrations/001_atomic_event_operations.sql` in the Supabase SQL Editor. Its functions serialize seat reservations per event and make capacity changes and event deletion transactional. These functions are intentionally granted to the anonymous and authenticated Data API roles and run with their owner's database privileges, so the app's no-login model also permits public registration, event edits, and event deletion. Keep this only for a project where those operations are meant to be public.
 
