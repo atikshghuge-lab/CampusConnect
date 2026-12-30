@@ -49,9 +49,11 @@ function App() {
 
   const refresh = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
-    else setLoading(true);
-    try {
+    else {
+      setLoading(true);
       setError('');
+    }
+    try {
       const [allUsers, allEvents] = await Promise.all([api.users(), api.events()]);
       setUsers(allUsers || []);
       const nextActiveUsers = (allUsers || []).filter((user) => normalizeRole(user.role) === role);
@@ -71,8 +73,9 @@ function App() {
       if (role === 'organizer' && view === 'participants' && selectedEvent) {
         setParticipants(await api.eventRegistrations(selectedEvent.id));
       }
+      setError('');
     } catch (problem) {
-      setError(problem.message || 'Could not load Campus Connect.');
+      if (!quiet) setError(problem.message || 'Could not load Campus Connect.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -287,7 +290,7 @@ function App() {
           {myEventRows.length ? <div className="my-registration-list">{myEventRows.map((event) => <article className="registration-row" key={event.event_id}><div className="event-symbol"><Icon>✦</Icon></div><div className="registration-main"><h3>{event.title}</h3><p className="muted">Registered {dateLabel(event.registered_at)} · {Number(event.capacity) - Number(counts[event.id] || 0)} seats remaining</p></div><span className={`status-badge ${isRegistrationOpen(event) ? 'status-open' : 'status-closed'}`}>{event.status || 'open'}</span><button className="button quiet danger-text" disabled={busy === event.id} onClick={() => changeRegistration(event)}>{busy === event.id ? 'Working…' : 'Deregister'}</button></article>)}</div> : <Empty title="No registrations yet" detail="Browse campus events and reserve a seat when you find one." action="Browse Events" onAction={() => setView('events')} />}
         </section>}
       </>}
-      <footer className="page-footer"><span>Campus Connect</span><span>Event information refreshes automatically</span><button onClick={() => refresh(true)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh now'}</button></footer>
+      <footer className="page-footer"><span>Campus Connect</span><span>Event information refreshes automatically</span><button onClick={() => refresh()} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh now'}</button></footer>
     </main>
 
     {selectedEvent && view !== 'participants' && !isOrganizer && <Modal title={selectedEvent.title} onClose={() => setSelectedEvent(null)}>
