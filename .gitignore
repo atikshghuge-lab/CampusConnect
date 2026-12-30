@@ -13,6 +13,9 @@ venv/
 Backend/venv/
 build/
 dist/
+node_modules/
+frontend/dist/
+*.log
 
 # Editors and operating systems
 .vscode/
